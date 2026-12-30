@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import { processText } from '@/utils/textNormalization';
 import { compareWords, ComparisonResult } from '@/utils/wordComparison';
 import { parseLiveTypingTests } from '@/utils/liveTypingTests';
+import { fetchDailyTypingTests } from '@/utils/dailyTypingTestsApi';
 import UPPoliceResults from './UPPoliceResults';
 import StandardResults from './StandardResults';
 import UPSSSCTypingTest from './UPSSSCTypingTest';
@@ -297,32 +298,10 @@ const TypingTest = ({ settings, onComplete, currentTest, selectedExamSlug }: Typ
     setIsLoadingDailyTests(true);
     try {
       const languageCode = selectedLanguage === 'english' ? 1 : 3;
-      const dateString = format(selectedDate, 'yyyy-M-d');
-      
-      // Generate signature for protected API
-      const SECRET_KEY = import.meta.env.VITE_SECRETE_KEY || '';
+      const dateString = format(selectedDate, 'yyyy-MM-dd');
       const urlPath = `/?language=${languageCode}&created_at=${dateString}`;
-      const timestamp = Math.floor(Date.now() / 1000);
-      
-      // Import and use the signature generator
-      const { generateApiSignature } = await import('@/utils/apiSignature');
-      const { signature, timestamp: ts } = generateApiSignature(urlPath, SECRET_KEY);
-      
-      const response = await fetch(
-        `https://typingdata.testingsd9.workers.dev?language=${languageCode}&created_at=${dateString}`,
-        {
-          headers: {
-            'X-Signature': signature,
-            'X-Timestamp': ts
-          }
-        }
-      );
-      
-      if (!response.ok) throw new Error('Failed to fetch daily tests');
-      
-      const data: unknown = await response.json();
-      const parsed = parseLiveTypingTests(data);
-      const processedTests = parsed.tests.map((test) => ({
+      const result = await fetchDailyTypingTests(urlPath, import.meta.env.VITE_SECRETE_KEY || '');
+      const processedTests = result.tests.map((test) => ({
         id: test.id,
         title: test.title,
         content: processText(test.content),
@@ -334,16 +313,16 @@ const TypingTest = ({ settings, onComplete, currentTest, selectedExamSlug }: Typ
       
       setDailyTests(processedTests);
       
-      if (parsed.invalidResponse) {
+      if (result.invalidResponse) {
         toast({
           title: "Unexpected response",
           description: "The daily test service returned data in an unsupported format.",
           variant: "destructive"
         });
-      } else if (processedTests.length === 0 && parsed.skippedCount > 0) {
+      } else if (processedTests.length === 0 && result.skippedCount > 0) {
         toast({
           title: "Test text unavailable",
-          description: "The service returned tests without readable passage text. Please try again later.",
+          description: "The service listed tests, but their passage text could not be loaded. Please try again later.",
           variant: "destructive"
         });
       } else if (processedTests.length === 0) {

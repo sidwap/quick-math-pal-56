@@ -5,6 +5,13 @@ export interface LiveTypingTestRecord {
   difficulty: string;
 }
 
+export interface LiveTypingTestSummary {
+  id: string;
+  title: string;
+  difficulty: string;
+  content?: string;
+}
+
 export interface LiveTypingTestParseResult {
   tests: LiveTypingTestRecord[];
   skippedCount: number;
@@ -79,6 +86,41 @@ export const parseLiveTypingTests = (payload: unknown): LiveTypingTestParseResul
       title,
       content,
       difficulty: normalizeDifficulty(row.difficulty),
+    });
+  }
+
+  return { tests, skippedCount, invalidResponse: false };
+};
+
+export const parseLiveTypingTestSummaries = (
+  payload: unknown,
+): { tests: LiveTypingTestSummary[]; skippedCount: number; invalidResponse: boolean } => {
+  const rows = extractRows(payload);
+  if (!rows) return { tests: [], skippedCount: 0, invalidResponse: true };
+
+  const tests: LiveTypingTestSummary[] = [];
+  let skippedCount = 0;
+
+  for (const row of rows) {
+    if (!isRecord(row)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const rawId = idFields.map((field) => row[field]).find(
+      (value) => (typeof value === 'string' && value.trim()) || (typeof value === 'number' && Number.isFinite(value)),
+    );
+    if (rawId === undefined) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const id = String(rawId);
+    tests.push({
+      id,
+      title: firstNonEmptyText(row, titleFields) ?? `Passage ${id}`,
+      difficulty: normalizeDifficulty(row.difficulty),
+      content: firstNonEmptyText(row, textFields) ?? undefined,
     });
   }
 
