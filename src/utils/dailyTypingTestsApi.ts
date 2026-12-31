@@ -11,6 +11,7 @@ const DETAIL_REQUEST_CONCURRENCY = 5;
 export interface DailyTypingTestsResult {
   tests: LiveTypingTestRecord[];
   skippedCount: number;
+  listedCount: number;
   invalidResponse: boolean;
 }
 
@@ -24,7 +25,7 @@ export const fetchDailyTypingTests = async (
   const listPayload: unknown = await listResponse.json();
   const summaries = parseLiveTypingTestSummaries(listPayload);
   if (summaries.invalidResponse) {
-    return { tests: [], skippedCount: 0, invalidResponse: true };
+    return { tests: [], skippedCount: 0, listedCount: 0, invalidResponse: true };
   }
 
   const tests: Array<LiveTypingTestRecord | undefined> = new Array(summaries.tests.length);
@@ -88,6 +89,7 @@ export const fetchDailyTypingTests = async (
   return {
     tests: tests.filter((test): test is LiveTypingTestRecord => Boolean(test)),
     skippedCount,
+    listedCount: summaries.tests.length + summaries.skippedCount,
     invalidResponse: false,
   };
 };
